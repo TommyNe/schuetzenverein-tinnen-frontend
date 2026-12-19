@@ -41,7 +41,10 @@ muss der Webserver unbekannte Pfade auf `index.html` umleiten (z. B. nginx `try_
 
 | Datei | Inhalt |
 | --- | --- |
-| `src/api/index.ts` | API-Client, TanStack-`queryClient`, `useApi<T>` (useQuery) und typisiertes `useApiPost` (useMutation), Datumsformatierung |
+| `src/api/index.ts` | Gemeinsamer Exportpunkt für API-Typen und Hilfsfunktionen |
+| `src/api/client.ts` | API-Client, Fehlerbehandlung und Medien-/Kalender-URLs |
+| `src/api/query.ts` | TanStack-`queryClient`, `useApi<T>` (useQuery) und typisiertes `useApiPost` (useMutation) |
+| `src/api/date.ts` | Datums- und Zeitformatierung |
 | `src/api/schema.d.ts` | Aus OpenAPI generierte Typen (nicht von Hand ändern) |
 | `src/api/types.ts` | Kurznamen der API-Modelle, Formular-Endpunkte, Suchergebnis |
 | `src/components/Decor.tsx` | Tannen-Silhouetten, Eichenblatt, Parallax-Hook |
