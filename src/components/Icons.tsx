@@ -1,4 +1,8 @@
-const base = {
+import type { ReactNode, SVGProps } from 'react'
+
+export type IconProps = SVGProps<SVGSVGElement>
+
+const base: IconProps = {
   width: 26,
   height: 26,
   viewBox: '0 0 24 24',
@@ -9,7 +13,7 @@ const base = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 }
-const I = (children) => (props) => <svg {...base} {...props}>{children}</svg>
+const I = (children: ReactNode) => (props: IconProps) => <svg {...base} {...props}>{children}</svg>
 
 export const IconCalendar = I(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" /></>)
 export const IconNews = I(<><path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z" /><path d="M17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3" /></>)

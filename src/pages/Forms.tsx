@@ -1,35 +1,64 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type PointerEvent,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
 import { Link } from 'react-router-dom'
-import { apiPost, todayIso, useApi } from '../api'
+import { todayIso, useApi, useApiPost, type Download, type FormEndpoints, type Karteninhaber, type Verein } from '../api'
 import * as Ic from '../components/Icons'
 import { Page } from '../components/UI'
 import { Downloads } from './Pages'
 
 /* ---------- Bausteine ---------- */
 
-function Field({ label, name, required, hint, type = 'text', as, children, full, ...rest }) {
+interface FieldBase {
+  label: ReactNode
+  name: string
+  required?: boolean
+  hint?: ReactNode
+  full?: boolean
+}
+
+type FieldProps = FieldBase &
+  (
+    | ({ as?: 'input' } & Omit<InputHTMLAttributes<HTMLInputElement>, 'name'>)
+    | ({ as: 'textarea' } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'name'>)
+    | ({ as: 'select' } & Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name'>)
+  )
+
+function Field(props: FieldProps) {
+  const { label, name, required, hint, full } = props
   const id = `f-${name}`
+  let control: ReactNode
+  if (props.as === 'textarea') {
+    const { as: _as, label: _l, hint: _h, full: _f, ...rest } = props
+    control = <textarea id={id} rows={5} {...rest} />
+  } else if (props.as === 'select') {
+    const { as: _as, label: _l, hint: _h, full: _f, ...rest } = props
+    control = <select id={id} {...rest} />
+  } else {
+    const { as: _as, label: _l, hint: _h, full: _f, type = 'text', ...rest } = props
+    control = <input id={id} type={type} {...rest} />
+  }
   return (
     <label className={`field ${full ? 'full' : ''}`} htmlFor={id}>
       <span className="field-label">
         {label}
         {required && <span className="req" aria-hidden="true"> *</span>}
       </span>
-      {as === 'textarea' ? (
-        <textarea id={id} name={name} required={required} rows={5} {...rest} />
-      ) : as === 'select' ? (
-        <select id={id} name={name} required={required} {...rest}>
-          {children}
-        </select>
-      ) : (
-        <input id={id} name={name} type={type} required={required} {...rest} />
-      )}
+      {control}
       {hint && <small className="field-hint">{hint}</small>}
     </label>
   )
 }
 
-function Check({ name, required, children }) {
+function Check({ name, required, children }: { name: string; required?: boolean; children: ReactNode }) {
   return (
     <label className="check">
       <input type="checkbox" name={name} required={required} />
@@ -57,18 +86,27 @@ const Datenschutz = () => (
   </Check>
 )
 
-function SignaturePad({ name, label, onChange, value }) {
-  const ref = useRef(null)
+interface SignaturePadProps {
+  name: string
+  label: string
+  value: string
+  onChange: (dataUrl: string) => void
+}
+
+function SignaturePad({ name, label, onChange, value }: SignaturePadProps) {
+  const ref = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const [empty, setEmpty] = useState(!value)
 
   useEffect(() => {
     const c = ref.current
+    if (!c) return
     const ratio = window.devicePixelRatio || 1
     const w = c.offsetWidth
     c.width = w * ratio
     c.height = 160 * ratio
     const ctx = c.getContext('2d')
+    if (!ctx) return
     ctx.scale(ratio, ratio)
     ctx.lineWidth = 2.2
     ctx.lineCap = 'round'
@@ -76,33 +114,35 @@ function SignaturePad({ name, label, onChange, value }) {
     ctx.strokeStyle = '#142a1d'
   }, [])
 
-  const pos = (e) => {
-    const r = ref.current.getBoundingClientRect()
+  const ctx = () => ref.current?.getContext('2d') ?? null
+  const pos = (e: PointerEvent<HTMLCanvasElement>): [number, number] => {
+    const r = e.currentTarget.getBoundingClientRect()
     return [e.clientX - r.left, e.clientY - r.top]
   }
-  const down = (e) => {
+  const down = (e: PointerEvent<HTMLCanvasElement>) => {
     e.preventDefault()
-    ref.current.setPointerCapture(e.pointerId)
+    e.currentTarget.setPointerCapture(e.pointerId)
     drawing.current = true
-    const ctx = ref.current.getContext('2d')
-    ctx.beginPath()
-    ctx.moveTo(...pos(e))
+    const c = ctx()
+    c?.beginPath()
+    c?.moveTo(...pos(e))
   }
-  const move = (e) => {
+  const move = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return
-    const ctx = ref.current.getContext('2d')
-    ctx.lineTo(...pos(e))
-    ctx.stroke()
+    const c = ctx()
+    c?.lineTo(...pos(e))
+    c?.stroke()
   }
   const up = () => {
-    if (!drawing.current) return
+    if (!drawing.current || !ref.current) return
     drawing.current = false
     setEmpty(false)
     onChange(ref.current.toDataURL('image/png'))
   }
   const clear = () => {
     const c = ref.current
-    c.getContext('2d').clearRect(0, 0, c.width, c.height)
+    if (!c) return
+    c.getContext('2d')?.clearRect(0, 0, c.width, c.height)
     setEmpty(true)
     onChange('')
   }
@@ -130,35 +170,68 @@ function SignaturePad({ name, label, onChange, value }) {
   )
 }
 
-/** Generischer Formular-Wrapper mit Status-Handling. */
-function useSubmit(endpoint, build) {
-  const [status, setStatus] = useState({ state: 'idle' })
-  const onSubmit = async (e) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    const fd = new FormData(form)
-    const raw = Object.fromEntries(fd.entries())
-    for (const el of form.querySelectorAll('input[type=checkbox][name]')) raw[el.name] = el.checked
-    let body
-    try {
-      body = build(raw)
-    } catch (err) {
-      setStatus({ state: 'error', message: err.message })
-      return
-    }
-    setStatus({ state: 'sending' })
-    try {
-      const res = await apiPost(endpoint, body)
-      setStatus({ state: 'done', message: res?.meldung || 'Vielen Dank! Deine Angaben sind bei uns eingegangen.' })
-      form.reset()
-    } catch (err) {
-      setStatus({ state: 'error', message: err.message })
-    }
+/** Lesezugriff auf die Felder eines abgeschickten Formulars. */
+class FormValues {
+  private readonly data: FormData
+  constructor(private readonly form: HTMLFormElement) {
+    this.data = new FormData(form)
   }
-  return [status, onSubmit, setStatus]
+  /** Getrimmter Text, leer wenn nicht vorhanden. */
+  str(name: string): string {
+    const v = this.data.get(name)
+    return typeof v === 'string' ? v.trim() : ''
+  }
+  /** Getrimmter Text oder null für leere Felder. */
+  opt(name: string): string | null {
+    return this.str(name) || null
+  }
+  /** Zustand einer Checkbox. */
+  bool(name: string): boolean {
+    const el = this.form.elements.namedItem(name)
+    return el instanceof HTMLInputElement && el.checked
+  }
 }
 
-function Status({ status }) {
+type FormStatus =
+  | { state: 'idle' }
+  | { state: 'sending' }
+  | { state: 'done'; message: string }
+  | { state: 'error'; message: string }
+
+/**
+ * Generischer Formular-Wrapper: baut aus den Feldern den Request-Body und schickt ihn als Mutation ab.
+ * `build` darf mit einer Fehlermeldung werfen (z. B. fehlende Unterschrift).
+ */
+function useSubmit<P extends keyof FormEndpoints>(endpoint: P, build: (v: FormValues) => FormEndpoints[P]) {
+  const mutation = useApiPost(endpoint)
+  const [buildError, setBuildError] = useState<string | null>(null)
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    let body: FormEndpoints[P]
+    try {
+      body = build(new FormValues(form))
+    } catch (err) {
+      mutation.reset()
+      setBuildError(err instanceof Error ? err.message : String(err))
+      return
+    }
+    setBuildError(null)
+    mutation.mutate(body, { onSuccess: () => form.reset() })
+  }
+
+  let status: FormStatus = { state: 'idle' }
+  if (buildError) status = { state: 'error', message: buildError }
+  else if (mutation.isPending) status = { state: 'sending' }
+  else if (mutation.isSuccess)
+    status = { state: 'done', message: mutation.data.meldung || 'Vielen Dank! Deine Angaben sind bei uns eingegangen.' }
+  else if (mutation.isError) status = { state: 'error', message: mutation.error.message }
+
+  return [status, onSubmit] as const
+}
+
+function Status({ status }: { status: FormStatus }) {
   if (status.state === 'done')
     return (
       <div className="form-msg ok" role="status">
@@ -175,24 +248,22 @@ function Status({ status }) {
   return null
 }
 
-const Submit = ({ status, children = 'Absenden' }) => (
+const Submit = ({ status, children = 'Absenden' }: { status: FormStatus; children?: ReactNode }) => (
   <button className="btn btn-green" disabled={status.state === 'sending'}>
     {status.state === 'sending' ? 'Wird gesendet …' : children} <Ic.IconArrowRight width={18} height={18} />
   </button>
 )
 
-const opt = (v) => (v && String(v).trim() ? String(v).trim() : null)
-
 /* ---------- Kontakt ---------- */
 
 export function Kontakt() {
-  const { data: v } = useApi('/verein')
+  const { data: v } = useApi<Verein>('/verein')
   const [status, onSubmit] = useSubmit('/formulare/kontakt', (r) => ({
-    website: opt(r.website),
-    name: r.name.trim(),
-    email: r.email.trim(),
-    nachricht: r.nachricht.trim(),
-    datenschutz_akzeptiert: r.datenschutz_akzeptiert,
+    website: r.opt('website'),
+    name: r.str('name'),
+    email: r.str('email'),
+    nachricht: r.str('nachricht'),
+    datenschutz_akzeptiert: r.bool('datenschutz_akzeptiert'),
   }))
   const vs = v?.vorsitzender
   const halle = v?.schuetzenhalle
@@ -264,17 +335,17 @@ export function Kontakt() {
 
 export function Mitgliedsausweis() {
   const [status, onSubmit] = useSubmit('/formulare/mitgliedsausweis', (r) => ({
-    website: opt(r.website),
-    karte: r.karte,
-    name: r.name.trim(),
-    iban_letzte_6: r.iban_letzte_6.replace(/\s/g, '').toUpperCase(),
-    strasse: r.strasse.trim(),
-    plz_ort: r.plz_ort.trim(),
-    email: r.email.trim(),
-    nachricht: opt(r.nachricht),
-    datenschutz_akzeptiert: r.datenschutz_akzeptiert,
+    website: r.opt('website'),
+    karte: r.str('karte') === 'damenkarte' ? 'damenkarte' : 'mitgliedsausweis',
+    name: r.str('name'),
+    iban_letzte_6: r.str('iban_letzte_6').replace(/\s/g, '').toUpperCase(),
+    strasse: r.str('strasse'),
+    plz_ort: r.str('plz_ort'),
+    email: r.str('email'),
+    nachricht: r.opt('nachricht'),
+    datenschutz_akzeptiert: r.bool('datenschutz_akzeptiert'),
   }))
-  const { data: v } = useApi('/verein')
+  const { data: v } = useApi<Verein>('/verein')
   return (
     <Page slug="mitgliedsausweis">
       <form className="form" onSubmit={onSubmit}>
@@ -317,14 +388,14 @@ export function Mitgliedsausweis() {
 
 /* ---------- Mitgliedschaft: Beitritt + Bankverbindung ---------- */
 
-const normIban = (s) => s.replace(/\s/g, '').toUpperCase()
+const normIban = (s: string) => s.replace(/\s/g, '').toUpperCase()
 
 export function Mitgliedschaft() {
-  const { data: downloads } = useApi('/downloads?kategorie=mitgliedschaft')
-  const [tab, setTab] = useState('beitritt')
+  const { data: downloads } = useApi<Download[]>('/downloads?kategorie=mitgliedschaft')
+  const [tab, setTab] = useState<'beitritt' | 'bank'>('beitritt')
   return (
     <Page slug="mitgliedschaft" wide>
-      {downloads?.length > 0 && <Downloads items={downloads} title="Formulare als PDF" />}
+      {downloads && downloads.length > 0 && <Downloads items={downloads} title="Formulare als PDF" />}
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'beitritt'} className={tab === 'beitritt' ? 'on' : ''} onClick={() => setTab('beitritt')}>
           <Ic.IconPen width={18} height={18} /> Online beitreten
@@ -346,36 +417,36 @@ function Beitritt() {
   const [status, onSubmit] = useSubmit('/formulare/beitritt', (r) => {
     if (!sigM) throw new Error('Bitte unterschreibe als Mitglied.')
     if (!sigK) throw new Error('Bitte unterschreibe das SEPA-Lastschriftmandat.')
-    const karte = (p) =>
-      r[`${p}_name`]
+    const karte = (p: 'mk' | 'pk'): Karteninhaber | null =>
+      r.str(`${p}_name`)
         ? {
-            name: r[`${p}_name`].trim(),
-            vorname: r[`${p}_vorname`].trim(),
-            geburtsdatum: opt(r[`${p}_geburtsdatum`]),
-            strasse: opt(r[`${p}_strasse`]),
-            plz_ort: opt(r[`${p}_plz_ort`]),
+            name: r.str(`${p}_name`),
+            vorname: r.str(`${p}_vorname`),
+            geburtsdatum: r.opt(`${p}_geburtsdatum`),
+            strasse: r.opt(`${p}_strasse`),
+            plz_ort: r.opt(`${p}_plz_ort`),
           }
         : null
     return {
-      website: opt(r.website),
-      name: r.name.trim(),
-      vorname: r.vorname.trim(),
-      strasse: r.strasse.trim(),
-      plz_ort: r.plz_ort.trim(),
-      geburtsdatum: r.geburtsdatum,
-      telefon: opt(r.telefon),
-      email: opt(r.email),
+      website: r.opt('website'),
+      name: r.str('name'),
+      vorname: r.str('vorname'),
+      strasse: r.str('strasse'),
+      plz_ort: r.str('plz_ort'),
+      geburtsdatum: r.str('geburtsdatum'),
+      telefon: r.opt('telefon'),
+      email: r.opt('email'),
       unterschrift_mitglied: sigM,
-      gesetzlicher_vertreter: opt(r.gesetzlicher_vertreter),
-      kontoinhaber_vorname: opt(r.kontoinhaber_vorname),
-      kontoinhaber_nachname: opt(r.kontoinhaber_nachname),
-      iban: normIban(r.iban),
-      bic: opt(r.bic),
-      kreditinstitut: r.kreditinstitut.trim(),
-      sepa_mandat_zustimmung: r.sepa_mandat_zustimmung,
-      datum: r.datum,
+      gesetzlicher_vertreter: r.opt('gesetzlicher_vertreter'),
+      kontoinhaber_vorname: r.opt('kontoinhaber_vorname'),
+      kontoinhaber_nachname: r.opt('kontoinhaber_nachname'),
+      iban: normIban(r.str('iban')),
+      bic: r.opt('bic'),
+      kreditinstitut: r.str('kreditinstitut'),
+      sepa_mandat_zustimmung: r.bool('sepa_mandat_zustimmung'),
+      datum: r.str('datum'),
       unterschrift_kontoinhaber: sigK,
-      datenschutz_akzeptiert: r.datenschutz_akzeptiert,
+      datenschutz_akzeptiert: r.bool('datenschutz_akzeptiert'),
       mitgliedskarte_abweichend: abweichend ? karte('mk') : null,
       partnerkarte: partner ? karte('pk') : null,
     }
@@ -443,7 +514,7 @@ function Beitritt() {
   )
 }
 
-function KarteFields({ prefix }) {
+function KarteFields({ prefix }: { prefix: 'mk' | 'pk' }) {
   return (
     <div className="form-grid sub">
       <Field label="Vorname" name={`${prefix}_vorname`} required />
@@ -460,15 +531,15 @@ function Bankverbindung() {
   const [status, onSubmit] = useSubmit('/formulare/bankverbindung', (r) => {
     if (!sig) throw new Error('Bitte unterschreibe das SEPA-Lastschriftmandat.')
     return {
-      website: opt(r.website),
-      name: r.name.trim(),
-      strasse: r.strasse.trim(),
-      plz_ort: r.plz_ort.trim(),
-      geburtsdatum: r.geburtsdatum,
-      kontoinhaber: opt(r.kontoinhaber),
-      iban: normIban(r.iban),
-      kreditinstitut: opt(r.kreditinstitut),
-      datum: r.datum,
+      website: r.opt('website'),
+      name: r.str('name'),
+      strasse: r.str('strasse'),
+      plz_ort: r.str('plz_ort'),
+      geburtsdatum: r.str('geburtsdatum'),
+      kontoinhaber: r.opt('kontoinhaber'),
+      iban: normIban(r.str('iban')),
+      kreditinstitut: r.opt('kreditinstitut'),
+      datum: r.str('datum'),
       unterschrift_kontoinhaber: sig,
     }
   })

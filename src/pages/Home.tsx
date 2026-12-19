@@ -1,15 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
-import { fmtDate, fmtDateLong, fmtMonShort, fmtTime, fmtWeekday, media, parseDate, useApi } from '../api'
+import {
+  fmtDate,
+  fmtDateLong,
+  fmtMonShort,
+  fmtTime,
+  fmtWeekday,
+  media,
+  parseDate,
+  useApi,
+  type Beitrag,
+  type Kinderkoenig,
+  type Partner,
+  type Startseite,
+  type Termin,
+  type Thron,
+  type Verein,
+} from '../api'
 import { Divider, Landscape, Leaf, Swoosh, useParallax } from '../components/Decor'
 import * as Ic from '../components/Icons'
 import { ErrorBox, Gallery, Loader } from '../components/UI'
 
-const stripHtml = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+const stripHtml = (html: string | null | undefined)=> (html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 export default function Home() {
-  const { data, error, loading } = useApi('/startseite')
-  const { data: partner } = useApi('/partner')
+  const { data, error, loading } = useApi<Startseite>('/startseite')
+  const { data: partner } = useApi<Partner[]>('/partner')
   useParallax([!!data])
 
   useEffect(() => {
@@ -76,7 +92,7 @@ export default function Home() {
 
 /* ---------- Countdown & Termine ---------- */
 
-function useCountdown(termin) {
+function useCountdown(termin: Termin | null) {
   const target = termin ? new Date(`${termin.datum}T${termin.beginn || '00:00'}:00`) : null
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -85,7 +101,7 @@ function useCountdown(termin) {
     return () => clearInterval(t)
   }, [termin?.id])
   if (!target) return null
-  const diff = Math.max(0, target - now)
+  const diff = Math.max(0, target.getTime() - now)
   return {
     tage: Math.floor(diff / 864e5),
     std: Math.floor(diff / 36e5) % 24,
@@ -94,7 +110,7 @@ function useCountdown(termin) {
   }
 }
 
-function NextEvent({ termin, termine = [] }) {
+function NextEvent({ termin, termine = [] }: { termin: Termin | null; termine?: Termin[] }) {
   const cd = useCountdown(termin)
   const rest = termine.filter((t) => t.id !== termin?.id).slice(0, 4)
   return (
@@ -120,12 +136,14 @@ function NextEvent({ termin, termine = [] }) {
           </p>
           {cd && (
             <div className="countdown" role="timer" aria-label={`Noch ${cd.tage} Tage`}>
-              {[
-                ['Tage', cd.tage],
-                ['Stunden', cd.std],
-                ['Minuten', cd.min],
-                ['Sekunden', cd.sek],
-              ].map(([l, v]) => (
+              {(
+                [
+                  ['Tage', cd.tage],
+                  ['Stunden', cd.std],
+                  ['Minuten', cd.min],
+                  ['Sekunden', cd.sek],
+                ] as const
+              ).map(([l, v]) => (
                 <div key={l}>
                   <strong>{String(v).padStart(2, '0')}</strong>
                   <span>{l}</span>
@@ -159,7 +177,7 @@ function NextEvent({ termin, termine = [] }) {
   )
 }
 
-export function DateRow({ t, past }) {
+export function DateRow({ t, past = false }: { t: Termin; past?: boolean }) {
   return (
     <li className={`date-row ${t.hervorgehoben ? 'hl' : ''} ${past ? 'past' : ''}`}>
       <span className="date-chip">
@@ -180,7 +198,7 @@ export function DateRow({ t, past }) {
 
 /* ---------- Aktuelles ---------- */
 
-function News({ items = [] }) {
+function News({ items = [] }: { items?: Beitrag[] }) {
   if (!items.length) return null
   const [first, ...rest] = items
   const featured = first.angeheftet ? first : null
@@ -200,10 +218,10 @@ function News({ items = [] }) {
   )
 }
 
-function NewsCard({ b, featured }) {
+function NewsCard({ b, featured = false }: { b: Beitrag; featured?: boolean }) {
   return (
     <Link to={`/aktuelles/${b.id}`} className={`news-card ${featured ? 'featured' : ''}`}>
-      {b.bilder?.[0] && (
+      {b.bilder[0] && (
         <div className="news-img">
           <img src={media(b.bilder[0])} alt="" loading="lazy" />
         </div>
@@ -225,7 +243,7 @@ function NewsCard({ b, featured }) {
 
 /* ---------- Königshaus ---------- */
 
-function Royals({ thron, kinder }) {
+function Royals({ thron, kinder }: { thron: Thron | null; kinder: Kinderkoenig | null }) {
   return (
     <section className="royals" data-parallax>
       <Leaf className="layer t-leaf t-leaf-1" color="var(--gold)" vein="transparent" style={{ '--speed': -0.3, '--depth': 1.2 }} />
@@ -239,7 +257,7 @@ function Royals({ thron, kinder }) {
         <div className="royals-grid">
           {thron && (
             <article className="royal-card big">
-              {thron.bilder?.length > 0 && <Gallery images={thron.bilder.slice(0, 1)} alt={`Königspaar ${thron.jahr}`} className="single" />}
+              {thron.bilder.length > 0 && <Gallery images={thron.bilder.slice(0, 1)} alt={`Königspaar ${thron.jahr}`} className="single" />}
               <div className="royal-text">
                 <p className="eyebrow dark">
                   <Ic.IconCrown width={18} height={18} /> Königspaar {thron.jahr}
@@ -247,7 +265,7 @@ function Royals({ thron, kinder }) {
                 <h3>{thron.koenig}</h3>
                 <p className="and">&amp;</p>
                 <h3>{thron.koenigin}</h3>
-                {thron.throngefolge?.length > 0 && (
+                {thron.throngefolge.length > 0 && (
                   <>
                     <p className="label">Throngefolge</p>
                     <ul className="tags">
@@ -265,13 +283,13 @@ function Royals({ thron, kinder }) {
           )}
           {kinder && (
             <article className="royal-card">
-              {kinder.bilder?.length > 0 && <Gallery images={kinder.bilder.slice(0, 1)} alt={`Kinderkönigspaar ${kinder.jahr}`} className="single" />}
+              {kinder.bilder.length > 0 && <Gallery images={kinder.bilder.slice(0, 1)} alt={`Kinderkönigspaar ${kinder.jahr}`} className="single" />}
               <div className="royal-text">
                 <p className="eyebrow dark">
                   <Ic.IconCrown width={18} height={18} /> Kinderkönigspaar {kinder.jahr}
                 </p>
                 <h3 className="h-sm">{kinder.koenigspaar.join(' & ')}</h3>
-                {kinder.gefolge?.length > 0 && <p className="muted">Ehrenpaar: {kinder.gefolge.join(' & ')}</p>}
+                {kinder.gefolge.length > 0 && <p className="muted">Ehrenpaar: {kinder.gefolge.join(' & ')}</p>}
                 <Link className="text-link" to="/kinderkoenige">
                   Alle Kinderkönige <Ic.IconArrowRight width={16} height={16} />
                 </Link>
@@ -286,7 +304,7 @@ function Royals({ thron, kinder }) {
 
 /* ---------- Entdecken ---------- */
 
-const EXPLORE = [
+const EXPLORE: { to: string; icon: ComponentType<Ic.IconProps>; title: string; text: string }[] = [
   { to: '/termine', icon: Ic.IconCalendar, title: 'Termine & Feste', text: 'Schützenfest, Winterfest, Osterfeuer – alle Termine des Jahres, auch fürs Handy.' },
   { to: '/flyer', icon: Ic.IconNews, title: 'Flyer', text: 'Jahresflyer und Schützenfest-Programme zum Anschauen.' },
   { to: '/throne?von=2000', icon: Ic.IconCrown, title: 'Königshaus', text: 'Unsere Majestäten und die Chronik der Königspaare seit 1924.' },
@@ -323,7 +341,7 @@ function Explore() {
 
 /* ---------- Tradition ---------- */
 
-function Tradition({ verein }) {
+function Tradition({ verein }: { verein?: Verein }) {
   return (
     <section className="tradition" data-parallax>
       <span className="year layer" style={{ '--speed': 0.35, '--depth': 0.6 }} aria-hidden="true">
@@ -365,7 +383,7 @@ function Tradition({ verein }) {
 
 /* ---------- Partner ---------- */
 
-function Partners({ items }) {
+function Partners({ items }: { items: Partner[] }) {
   if (!items.length) return null
   return (
     <section className="partners">

@@ -1,17 +1,17 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type CSSProperties, type DependencyList } from 'react'
 
 /* Parallax: setzt --p je [data-parallax]-Sektion und --mx/--my für die Maus. */
-export function useParallax(deps = []) {
+export function useParallax(deps: DependencyList = []) {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const root = document.documentElement
-    const sections = Array.from(document.querySelectorAll('[data-parallax]'))
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-parallax]'))
     const target = { x: 0, y: 0 }
     const cur = { x: 0, y: 0 }
     let dirty = true
-    let raf
+    let raf = 0
     const onScroll = () => (dirty = true)
-    const onMove = (e) => {
+    const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return
       target.x = (e.clientX / window.innerWidth) * 2 - 1
       target.y = (e.clientY / window.innerHeight) * 2 - 1
@@ -54,7 +54,7 @@ export function useParallax(deps = []) {
 const W = 1600
 const H = 420
 
-function rng(seed) {
+function rng(seed: number) {
   return () => {
     seed |= 0
     seed = (seed + 0x6d2b79f5) | 0
@@ -64,11 +64,11 @@ function rng(seed) {
   }
 }
 
-function tree(x, ground, h) {
+function tree(x: number, ground: number, h: number) {
   const w = h * 0.42
   const tiers = [0, 0.3, 0.55, 0.8]
-  const left = []
-  const right = []
+  const left: string[] = []
+  const right: string[] = []
   tiers.forEach((s, i) => {
     if (i === 0) return
     const y = ground - h + h * s
@@ -81,12 +81,23 @@ function tree(x, ground, h) {
   return `M${x},${ground - h} ${left.join(' ')} L${x - w / 2},${base} L${x + w / 2},${base} ${right.join(' ')} Z`
 }
 
-export function Ridge({ seed = 1, ground = 300, minH = 90, maxH = 200, density = 28, color, className, style }) {
+interface RidgeProps {
+  seed?: number
+  ground?: number
+  minH?: number
+  maxH?: number
+  density?: number
+  color: string
+  className?: string
+  style?: CSSProperties
+}
+
+export function Ridge({ seed = 1, ground = 300, minH = 90, maxH = 200, density = 28, color, className, style }: RidgeProps) {
   const d = useMemo(() => {
     const r = rng(seed)
-    const parts = []
+    const parts: string[] = []
     const step = W / density
-    const hill = (x) =>
+    const hill = (x: number) =>
       ground + Math.sin((x / W) * Math.PI * 2 + seed) * 18 + Math.sin((x / W) * Math.PI * 5 + seed * 2) * 8
     for (let x = -step; x < W + step; x += step * (0.55 + r() * 0.6)) {
       parts.push(tree(x, hill(x), minH + r() * (maxH - minH)))
@@ -108,7 +119,14 @@ export function Ridge({ seed = 1, ground = 300, minH = 90, maxH = 200, density =
 const LEAF =
   'M50 195 L50 170 C40 168 30 160 34 150 C22 152 14 142 22 132 C10 130 6 116 18 110 C6 104 6 90 20 86 C10 76 14 62 28 64 C22 50 30 38 42 44 C40 28 46 14 50 6 C54 14 60 28 58 44 C70 38 78 50 72 64 C86 62 90 76 80 86 C94 90 94 104 82 110 C94 116 90 130 78 132 C86 142 78 152 66 150 C70 160 60 168 50 170 Z'
 
-export function Leaf({ className, style, color = 'currentColor', vein = 'rgba(255,255,255,0.18)' }) {
+interface LeafProps {
+  className?: string
+  style?: CSSProperties
+  color?: string
+  vein?: string
+}
+
+export function Leaf({ className, style, color = 'currentColor', vein = 'rgba(255,255,255,0.18)' }: LeafProps) {
   return (
     <svg className={className} style={style} viewBox="0 0 100 200" aria-hidden="true">
       <path d={LEAF} fill={color} />
@@ -123,7 +141,7 @@ export function Leaf({ className, style, color = 'currentColor', vein = 'rgba(25
   )
 }
 
-export function Divider({ className = '' }) {
+export function Divider({ className = '' }: { className?: string }) {
   return (
     <div className={`divider ${className}`} aria-hidden="true">
       <span /> <Leaf className="divider-leaf" color="var(--gold)" vein="transparent" /> <span />
@@ -131,7 +149,7 @@ export function Divider({ className = '' }) {
   )
 }
 
-export function Swoosh({ fill = 'var(--green-800)' }) {
+export function Swoosh({ fill = 'var(--green-800)' }: { fill?: string }) {
   return (
     <svg className="swoosh" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0,120 L0,70 C360,10 900,10 1440,60 L1440,120 Z" fill={fill} />
@@ -141,7 +159,7 @@ export function Swoosh({ fill = 'var(--green-800)' }) {
 }
 
 /* Hügel-Landschaft für Hero-Bereiche */
-export function Landscape({ compact = false }) {
+export function Landscape({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <div className="layer sky" style={{ '--speed': 0.6, '--depth': 0 }} />

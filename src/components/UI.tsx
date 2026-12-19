@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ElementType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { media, useApi } from '../api'
+import { ApiError, media, useApi, type Seite } from '../api'
 import { Divider, Landscape, Leaf, useParallax } from './Decor'
 import { IconArrowLeft, IconClose } from './Icons'
 
-export function Loader({ label = 'Wird geladen …' }) {
+export function Loader({ label = 'Wird geladen …' }: { label?: string }) {
   return (
     <div className="loader" role="status">
       <Leaf className="loader-leaf" color="var(--gold)" vein="transparent" />
@@ -13,23 +13,29 @@ export function Loader({ label = 'Wird geladen …' }) {
   )
 }
 
-export function ErrorBox({ error, children }) {
+export function ErrorBox({ error, children }: { error?: unknown; children?: ReactNode }) {
   return (
     <div className="error-box" role="alert">
       <strong>Das hat leider nicht geklappt.</strong>
-      <span>{children || (error?.status === 404 ? 'Der Inhalt wurde nicht gefunden.' : 'Die Inhalte konnten gerade nicht geladen werden. Bitte versuche es später noch einmal.')}</span>
+      <span>{children || (error instanceof ApiError && error.status === 404 ? 'Der Inhalt wurde nicht gefunden.' : 'Die Inhalte konnten gerade nicht geladen werden. Bitte versuche es später noch einmal.')}</span>
     </div>
   )
 }
 
 /** Rendert vertrauenswürdiges HTML aus dem CMS-Backend. */
-export function Prose({ html, className = '' }) {
+export function Prose({ html, className = '' }: { html?: string | null; className?: string }) {
   if (!html) return null
   return <div className={`prose ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 /** Kopfbereich einer Unterseite im Stil der Coming-Soon-Seite. */
-export function PageHero({ title, subtitle, eyebrow }) {
+interface PageHeroProps {
+  title: string
+  subtitle?: ReactNode
+  eyebrow?: ReactNode
+}
+
+export function PageHero({ title, subtitle, eyebrow }: PageHeroProps) {
   useParallax([title])
   return (
     <header className="page-hero" data-parallax>
@@ -47,8 +53,19 @@ export function PageHero({ title, subtitle, eyebrow }) {
 /**
  * Standard-Seitengerüst: lädt /api/seiten/{slug} für Titel, Untertitel und Einleitung.
  */
-export function Page({ slug, title, subtitle, eyebrow, children, intro = true, wide = false }) {
-  const { data: seite } = useApi(slug ? `/seiten/${slug}` : null)
+interface PageProps {
+  /** Slug der CMS-Seite, aus der Titel, Untertitel und Einleitung kommen. */
+  slug?: string
+  title?: string
+  subtitle?: ReactNode
+  eyebrow?: ReactNode
+  children?: ReactNode
+  intro?: boolean
+  wide?: boolean
+}
+
+export function Page({ slug, title, subtitle, eyebrow, children, intro = true, wide = false }: PageProps) {
+  const { data: seite } = useApi<Seite>(slug ? `/seiten/${slug}` : null)
   useEffect(() => {
     const t = title || seite?.titel
     document.title = t ? `${t} – Schützenverein St. Bernadus Tinnen e.V.` : 'Schützenverein St. Bernadus Tinnen e.V.'
@@ -71,7 +88,7 @@ export function Page({ slug, title, subtitle, eyebrow, children, intro = true, w
   )
 }
 
-export function BackLink({ to, children }) {
+export function BackLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link className="back-link" to={to}>
       <IconArrowLeft width={18} height={18} /> {children}
@@ -79,7 +96,13 @@ export function BackLink({ to, children }) {
   )
 }
 
-export function SectionTitle({ children, as: Tag = 'h2', brush }) {
+interface SectionTitleProps {
+  children: ReactNode
+  as?: ElementType
+  brush?: ReactNode
+}
+
+export function SectionTitle({ children, as: Tag = 'h2', brush }: SectionTitleProps) {
   return (
     <div className="section-title">
       {brush && <p className="brush-sm">{brush}</p>}
@@ -90,12 +113,19 @@ export function SectionTitle({ children, as: Tag = 'h2', brush }) {
 
 /* ---------- Bilder & Lightbox ---------- */
 
-export function Lightbox({ images, index, onClose, alt = '' }) {
+interface LightboxProps {
+  images: string[]
+  index: number
+  onClose: () => void
+  alt?: string
+}
+
+export function Lightbox({ images, index, onClose, alt = '' }: LightboxProps) {
   const [i, setI] = useState(index)
   const prev = useCallback(() => setI((v) => (v - 1 + images.length) % images.length), [images.length])
   const next = useCallback(() => setI((v) => (v + 1) % images.length), [images.length])
   useEffect(() => {
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowLeft') prev()
       if (e.key === 'ArrowRight') next()
@@ -131,8 +161,8 @@ export function Lightbox({ images, index, onClose, alt = '' }) {
 }
 
 /** Klickbare Bildergalerie mit Lightbox. */
-export function Gallery({ images = [], alt = '', className = '' }) {
-  const [open, setOpen] = useState(null)
+export function Gallery({ images = [], alt = '', className = '' }: { images?: string[]; alt?: string; className?: string }) {
+  const [open, setOpen] = useState<number | null>(null)
   if (!images.length) return null
   return (
     <>

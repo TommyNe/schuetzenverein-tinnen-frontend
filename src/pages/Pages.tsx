@@ -1,11 +1,37 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { fmtDate, fmtDateLong, fmtMonth, icsUrl, media, todayIso, useApi } from '../api'
+import {
+  ApiError,
+  fmtDate,
+  fmtDateLong,
+  fmtMonth,
+  icsUrl,
+  media,
+  todayIso,
+  useApi,
+  type ApiState,
+  type Beitrag as BeitragT,
+  type Download,
+  type Ehrung,
+  type Flyer as FlyerT,
+  type FunktionaerGruppe,
+  type Jackenangebot,
+  type Kinderkoenig,
+  type Partner,
+  type Plaketten as PlakettenT,
+  type Pokalschiessen as PokalschiessenT,
+  type Seite,
+  type Suchergebnis,
+  type Termin,
+  type Thron,
+  type Verein,
+} from '../api'
 import * as Ic from '../components/Icons'
 import { BackLink, ErrorBox, Gallery, Lightbox, Loader, Page, Prose } from '../components/UI'
 import { DateRow } from './Home'
 
-function Load({ state, children }) {
+/** Zeigt Lade- und Fehlerzustand einer Abfrage und rendert sonst `children(data)`. */
+function Load<T>({ state, children }: { state: ApiState<T>; children: (data: T) => ReactNode }) {
   if (state.loading && !state.data) return <Loader />
   if (state.error) return <ErrorBox error={state.error} />
   if (!state.data) return null
@@ -18,8 +44,8 @@ export function Termine() {
   const heute = todayIso()
   const [params, setParams] = useSearchParams()
   const jahr = params.get('jahr') || ''
-  const state = useApi(jahr ? `/termine?jahr=${jahr}` : '/termine')
-  const { data: downloads } = useApi('/downloads?kategorie=termine')
+  const state = useApi<Termin[]>(jahr ? `/termine?jahr=${jahr}` : '/termine')
+  const { data: downloads } = useApi<Download[]>('/downloads?kategorie=termine')
 
   const years = useMemo(() => {
     const y = new Date().getFullYear()
@@ -34,7 +60,7 @@ export function Termine() {
             Kommende
           </button>
           {years.map((y) => (
-            <button key={y} className={jahr === String(y) ? 'on' : ''} onClick={() => setParams({ jahr: y })}>
+            <button key={y} className={jahr === String(y) ? 'on' : ''} onClick={() => setParams({ jahr: String(y) })}>
               {y}
             </button>
           ))}
@@ -47,7 +73,7 @@ export function Termine() {
         {(list) => {
           const shown = jahr ? list : list.filter((t) => t.datum >= heute)
           if (!shown.length) return <p className="empty">Für diesen Zeitraum sind noch keine Termine eingetragen.</p>
-          const groups = shown.reduce((acc, t) => {
+          const groups = shown.reduce<Record<string, Termin[]>>((acc, t) => {
             const k = t.datum.slice(0, 7)
             ;(acc[k] ||= []).push(t)
             return acc
@@ -68,12 +94,12 @@ export function Termine() {
           )
         }}
       </Load>
-      {downloads?.length > 0 && <Downloads items={downloads} />}
+      {downloads && downloads.length > 0 && <Downloads items={downloads} />}
     </Page>
   )
 }
 
-export function Downloads({ items, title = 'Zum Herunterladen' }) {
+export function Downloads({ items, title = 'Zum Herunterladen' }: { items: Download[]; title?: string }) {
   return (
     <section className="downloads">
       <h2 className="h-section">{title}</h2>
@@ -98,14 +124,14 @@ export function Downloads({ items, title = 'Zum Herunterladen' }) {
 
 export function Beitrag() {
   const { id } = useParams()
-  const state = useApi(`/aktuelles/${id}`)
+  const state = useApi<BeitragT>(`/aktuelles/${id}`)
   return (
-    <Page title={state.data?.titel || 'Aktuelles'} subtitle={state.data ? fmtDateLong(state.data.datum) : null} eyebrow="Aktuelles" intro={false}>
+    <Page title={state.data?.titel || 'Aktuelles'} subtitle={state.data ? fmtDateLong(state.data.datum) : undefined} eyebrow="Aktuelles" intro={false}>
       <BackLink to="/">Zur Startseite</BackLink>
       <Load state={state}>
         {(b) => (
           <article className="article">
-            {b.bilder?.length > 0 && <Gallery images={b.bilder} alt={b.titel} />}
+            {b.bilder.length > 0 && <Gallery images={b.bilder} alt={b.titel} />}
             <Prose html={b.inhalt} />
             {b.link && (
               <Link className="btn btn-green" to={b.link}>
@@ -122,14 +148,15 @@ export function Beitrag() {
 /* ---------------- Flyer ---------------- */
 
 export function Flyer() {
-  const state = useApi('/flyer')
-  const [open, setOpen] = useState(null)
+  const state = useApi<FlyerT[]>('/flyer')
+  const [open, setOpen] = useState<FlyerT | null>(null)
   return (
     <Page slug="flyer" wide>
       <Load state={state}>
         {(list) => {
-          const byYear = list.reduce((a, f) => ((a[f.jahr] ||= []).push(f), a), {})
+          const byYear = list.reduce<Record<number, FlyerT[]>>((a, f) => ((a[f.jahr] ||= []).push(f), a), {})
           return Object.keys(byYear)
+            .map(Number)
             .sort((a, b) => b - a)
             .map((y) => (
               <section key={y} className="year-block">
@@ -165,7 +192,7 @@ export function Throne() {
   const q = new URLSearchParams()
   if (von) q.set('von', von)
   if (bis) q.set('bis', bis)
-  const state = useApi(`/throne${q.toString() ? `?${q}` : ''}`)
+  const state = useApi<Thron[]>(`/throne${q.toString() ? `?${q}` : ''}`)
   const title = bis ? `Thron 1924 bis ${bis}` : von ? `Thron ${von} bis heute` : 'Throne'
   return (
     <Page slug="throne" title={title} subtitle="Die Königspaare des Schützenvereins St. Bernadus Tinnen" wide>
@@ -192,7 +219,7 @@ export function Throne() {
               ) : (
                 <Link key={t.id} to={`/throne/${t.jahr}`} className="thron-card">
                   <div className="thron-img">
-                    {t.bilder?.[0] ? <img src={media(t.bilder[0])} alt={`Thron ${t.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
+                    {t.bilder[0] ? <img src={media(t.bilder[0])} alt={`Thron ${t.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
                     <span className="thron-year">{t.jahr}</span>
                   </div>
                   <div className="thron-text">
@@ -211,10 +238,9 @@ export function Throne() {
 
 export function ThronDetail() {
   const { jahr } = useParams()
-  const state = useApi(`/throne/${jahr}`)
-  const t = state.data
+  const state = useApi<Thron>(`/throne/${jahr}`)
   return (
-    <Page title={`Thron ${jahr}`} subtitle={t?.koenigspaar} eyebrow="Königshaus" intro={false}>
+    <Page title={`Thron ${jahr}`} subtitle={state.data?.koenigspaar} eyebrow="Königshaus" intro={false}>
       <BackLink to={Number(jahr) >= 2000 ? '/throne?von=2000' : '/throne?bis=1999'}>Alle Throne</BackLink>
       <Load state={state}>
         {(t) => (
@@ -229,7 +255,7 @@ export function ThronDetail() {
                 {t.bemerkung && <Fact label="Bemerkung" value={t.bemerkung} />}
               </div>
             )}
-            {t.throngefolge?.length > 0 && (
+            {t.throngefolge.length > 0 && (
               <>
                 <h2 className="h-section">Throngefolge</h2>
                 <ul className="tags big">
@@ -247,7 +273,7 @@ export function ThronDetail() {
   )
 }
 
-function YearNav({ base, jahr }) {
+function YearNav({ base, jahr }: { base: string; jahr: number }) {
   return (
     <nav className="year-nav" aria-label="Jahre">
       <Link to={`${base}/${jahr - 1}`}>‹ {jahr - 1}</Link>
@@ -256,7 +282,7 @@ function YearNav({ base, jahr }) {
   )
 }
 
-const Fact = ({ label, value }) => (
+const Fact = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="fact">
     <span>{label}</span>
     <strong>{value}</strong>
@@ -266,7 +292,7 @@ const Fact = ({ label, value }) => (
 /* ---------------- Kinderkönige ---------------- */
 
 export function Kinderkoenige() {
-  const state = useApi('/kinderkoenige')
+  const state = useApi<Kinderkoenig[]>('/kinderkoenige')
   return (
     <Page slug="kinderkoenige" wide>
       <Load state={state}>
@@ -275,12 +301,12 @@ export function Kinderkoenige() {
             {list.map((k) => (
               <Link key={k.id} to={`/kinderkoenige/${k.jahr}`} className="thron-card">
                 <div className="thron-img">
-                  {k.bilder?.[0] ? <img src={media(k.bilder[0])} alt={`Kinderkönig ${k.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
+                  {k.bilder[0] ? <img src={media(k.bilder[0])} alt={`Kinderkönig ${k.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
                   <span className="thron-year">{k.jahr}</span>
                 </div>
                 <div className="thron-text">
                   <strong>{k.koenigspaar.join(' & ')}</strong>
-                  {k.gefolge?.length > 0 && <em>Ehrenpaar: {k.gefolge.join(' & ')}</em>}
+                  {k.gefolge.length > 0 && <em>Ehrenpaar: {k.gefolge.join(' & ')}</em>}
                 </div>
               </Link>
             ))}
@@ -293,9 +319,9 @@ export function Kinderkoenige() {
 
 export function KinderkoenigDetail() {
   const { jahr } = useParams()
-  const state = useApi(`/kinderkoenige/${jahr}`)
+  const state = useApi<Kinderkoenig>(`/kinderkoenige/${jahr}`)
   return (
-    <Page title={`Kinderkönig ${jahr}`} subtitle={state.data?.koenigspaar?.join(' & ')} eyebrow="Königshaus" intro={false}>
+    <Page title={`Kinderkönig ${jahr}`} subtitle={state.data?.koenigspaar.join(' & ')} eyebrow="Königshaus" intro={false}>
       <BackLink to="/kinderkoenige">Alle Kinderkönige</BackLink>
       <Load state={state}>
         {(k) => (
@@ -303,7 +329,7 @@ export function KinderkoenigDetail() {
             <Gallery images={k.bilder} alt={`Kinderkönig ${k.jahr}`} />
             <div className="detail-grid">
               <Fact label="Kinderkönigspaar" value={k.koenigspaar.join(' & ')} />
-              {k.gefolge?.length > 0 && <Fact label="Ehrenherr & Ehrendame" value={k.gefolge.join(' & ')} />}
+              {k.gefolge.length > 0 && <Fact label="Ehrenherr & Ehrendame" value={k.gefolge.join(' & ')} />}
               {k.bemerkung && <Fact label="Bemerkung" value={k.bemerkung} />}
             </div>
           </article>
@@ -316,7 +342,7 @@ export function KinderkoenigDetail() {
 /* ---------------- Ehrungen ---------------- */
 
 export function Ehrungen() {
-  const state = useApi('/ehrungen')
+  const state = useApi<Ehrung[]>('/ehrungen')
   return (
     <Page slug="ehrungen" wide>
       <Load state={state}>
@@ -355,7 +381,7 @@ export function Ehrungen() {
 /* ---------------- Funktionäre ---------------- */
 
 export function Funktionaere() {
-  const state = useApi('/funktionaere')
+  const state = useApi<FunktionaerGruppe[]>('/funktionaere')
   return (
     <Page slug="funktionaere" wide>
       <Load state={state}>
@@ -386,7 +412,7 @@ export function Funktionaere() {
 /* ---------------- WhatsApp ---------------- */
 
 export function WhatsApp() {
-  const { data: v } = useApi('/verein')
+  const { data: v } = useApi<Verein>('/verein')
   const nl = v?.whatsapp_newsletter
   return (
     <Page slug="whatsapp-newsletter">
@@ -421,7 +447,7 @@ export function WhatsApp() {
 /* ---------------- Pokalschießen ---------------- */
 
 export function Pokalschiessen() {
-  const state = useApi('/pokalschiessen')
+  const state = useApi<PokalschiessenT[]>('/pokalschiessen')
   return (
     <Page slug="pokalschiessen" wide>
       <Load state={state}>
@@ -469,7 +495,7 @@ export function Pokalschiessen() {
 /* ---------------- Plakettenschießen ---------------- */
 
 export function Plaketten() {
-  const state = useApi('/plaketten')
+  const state = useApi<PlakettenT>('/plaketten')
   return (
     <Page slug="plakettenschiessen" wide>
       <Load state={state}>
@@ -535,16 +561,18 @@ export function Plaketten() {
 /* ---------------- Jackenbörse ---------------- */
 
 export function Jackenboerse() {
-  const state = useApi('/jackenboerse')
+  const state = useApi<Jackenangebot[]>('/jackenboerse')
   return (
     <Page slug="jackenboerse" wide>
       <Load state={state}>
         {(list) => (
           <div className="jacket-cols">
-            {[
-              ['biete', 'Biete'],
-              ['suche', 'Suche'],
-            ].map(([art, label]) => {
+            {(
+              [
+                ['biete', 'Biete'],
+                ['suche', 'Suche'],
+              ] as const
+            ).map(([art, label]) => {
               const items = list.filter((j) => j.art === art)
               return (
                 <section key={art}>
@@ -589,10 +617,10 @@ export function Jackenboerse() {
 
 /* ---------------- Links / Partner ---------------- */
 
-const KAT = { werbepartner: 'Werbepartner', verein: 'Vereine', oeffentlich: 'Öffentliche Einrichtungen' }
+const KAT: Record<Partner['kategorie'], string> = { werbepartner: 'Werbepartner', verein: 'Vereine', oeffentlich: 'Öffentliche Einrichtungen' }
 
 export function Links() {
-  const state = useApi('/partner')
+  const state = useApi<Partner[]>('/partner')
   return (
     <Page slug="links" wide>
       <Load state={state}>
@@ -600,7 +628,7 @@ export function Links() {
           const cats = [...new Set(list.map((p) => p.kategorie))]
           return cats.map((c) => (
             <section key={c}>
-              <h2 className="h-section">{KAT[c] || c}</h2>
+              <h2 className="h-section">{KAT[c]}</h2>
               <ul className="link-grid">
                 {list
                   .filter((p) => p.kategorie === c)
@@ -625,11 +653,11 @@ export function Links() {
 
 /* ---------------- Generische Seite ---------------- */
 
-export function SeitePage({ slug }) {
+export function SeitePage({ slug }: { slug?: string }) {
   const params = useParams()
   const s = slug || params.slug
-  const state = useApi(`/seiten/${s}`)
-  if (state.error?.status === 404) return <NotFound />
+  const state = useApi<Seite>(s ? `/seiten/${s}` : null)
+  if (!s || (state.error instanceof ApiError && state.error.status === 404)) return <NotFound />
   return (
     <Page slug={s}>
       {state.loading && !state.data && <Loader />}
@@ -644,7 +672,7 @@ export function Suche() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
   const [input, setInput] = useState(q)
-  const state = useApi(q.length >= 2 ? `/suche?q=${encodeURIComponent(q)}` : null)
+  const state = useApi<Suchergebnis>(q.length >= 2 ? `/suche?q=${encodeURIComponent(q)}` : null)
   return (
     <Page title="Suche" subtitle={q ? `Ergebnisse für „${q}“` : 'Throne, Kinderkönige und Seiten durchsuchen'} intro={false}>
       <form
@@ -661,20 +689,20 @@ export function Suche() {
       {q.length >= 2 && (
         <Load state={state}>
           {(r) => {
-            const total = (r.throne?.length || 0) + (r.kinderkoenige?.length || 0) + (r.seiten?.length || 0)
+            const total = r.throne.length + r.kinderkoenige.length + r.seiten.length
             if (!total) return <p className="empty">Keine Treffer gefunden.</p>
             return (
               <div className="results">
-                {r.throne?.length > 0 && (
-                  <ResultGroup title="Throne" items={r.throne.map((t) => ({ to: `/throne/${t.jahr}`, k: t.jahr, label: t.koenigspaar }))} />
+                {r.throne.length > 0 && (
+                  <ResultGroup title="Throne" items={r.throne.map((t) => ({ to: `/throne/${t.jahr}`, k: t.jahr, label: t.koenigspaar ?? '' }))} />
                 )}
-                {r.kinderkoenige?.length > 0 && (
+                {r.kinderkoenige.length > 0 && (
                   <ResultGroup
                     title="Kinderkönige"
-                    items={r.kinderkoenige.map((k) => ({ to: `/kinderkoenige/${k.jahr}`, k: k.jahr, label: (k.koenigspaar || []).join(' & ') }))}
+                    items={r.kinderkoenige.map((k) => ({ to: `/kinderkoenige/${k.jahr}`, k: k.jahr, label: k.koenigspaar.join(' & ') }))}
                   />
                 )}
-                {r.seiten?.length > 0 && <ResultGroup title="Seiten" items={r.seiten.map((s) => ({ to: `/${s.slug}`, k: '', label: s.titel }))} />}
+                {r.seiten.length > 0 && <ResultGroup title="Seiten" items={r.seiten.map((s) => ({ to: `/${s.slug}`, k: '', label: s.titel }))} />}
               </div>
             )
           }}
@@ -684,7 +712,13 @@ export function Suche() {
   )
 }
 
-function ResultGroup({ title, items }) {
+interface ResultItem {
+  to: string
+  k: string | number
+  label: string
+}
+
+function ResultGroup({ title, items }: { title: string; items: ResultItem[] }) {
   return (
     <section>
       <h2 className="h-section">{title}</h2>

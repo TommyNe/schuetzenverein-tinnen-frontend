@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { media, useApi } from '../api'
+import { useEffect, useState, type ComponentType } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, type Location } from 'react-router-dom'
+import { media, useApi, type Menuepunkt, type Verein } from '../api'
 import { Leaf } from './Decor'
 import * as Ic from './Icons'
 
-const ICONS = {
+const ICONS: Record<string, ComponentType<Ic.IconProps>> = {
   '/': Ic.IconHome,
   '/termine': Ic.IconCalendar,
   '/flyer': Ic.IconNews,
@@ -22,10 +22,10 @@ const ICONS = {
   '/links': Ic.IconLink,
   '/heimatlied': Ic.IconMusic,
 }
-export const iconFor = (pfad) => ICONS[pfad.split('?')[0]] || Ic.IconShield
+export const iconFor = (pfad: string) => ICONS[pfad.split('?')[0]] || Ic.IconShield
 
 /** Schnellzugriff in der Kopfzeile (Desktop). */
-const QUICK = [
+const QUICK: [pfad: string, label: string][] = [
   ['/termine', 'Termine'],
   ['/throne?von=2000', 'Königshaus'],
   ['/flyer', 'Flyer'],
@@ -33,7 +33,14 @@ const QUICK = [
   ['/kontakt', 'Kontakt'],
 ]
 
-function isActive(loc, pfad) {
+/** Menüeintrag für Navigation und Footer. */
+interface NavItem {
+  id: string | number
+  pfad: string
+  titel: string
+}
+
+function isActive(loc: Location, pfad: string) {
   const [p, q] = pfad.split('?')
   if (p === '/') return loc.pathname === '/'
   if (!loc.pathname.startsWith(p)) return false
@@ -43,8 +50,8 @@ function isActive(loc, pfad) {
 }
 
 export default function Layout() {
-  const { data: nav } = useApi('/navigation')
-  const { data: verein } = useApi('/verein')
+  const { data: nav } = useApi<Menuepunkt[]>('/navigation')
+  const { data: verein } = useApi<Verein>('/verein')
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const loc = useLocation()
@@ -63,7 +70,7 @@ export default function Layout() {
 
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
-    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
@@ -71,7 +78,7 @@ export default function Layout() {
   const items = (nav || []).slice().sort((a, b) => a.sortierung - b.sortierung)
   const main = items.filter((n) => n.sortierung < 90)
   const legal = items.filter((n) => n.sortierung >= 90)
-  const quick = QUICK.map(([p, label]) => main.find((n) => n.pfad === p) && { id: p, pfad: p, titel: label }).filter(Boolean)
+  const quick: NavItem[] = QUICK.filter(([p]) => main.some((n) => n.pfad === p)).map(([p, label]) => ({ id: p, pfad: p, titel: label }))
 
   return (
     <>
@@ -134,7 +141,7 @@ export default function Layout() {
   )
 }
 
-function MenuSearch({ onDone }) {
+function MenuSearch({ onDone }: { onDone: () => void }) {
   const [q, setQ] = useState('')
   const navigate = useNavigate()
   return (
@@ -155,7 +162,7 @@ function MenuSearch({ onDone }) {
   )
 }
 
-function Footer({ verein, legal }) {
+function Footer({ verein, legal }: { verein: Verein | null; legal: NavItem[] }) {
   const halle = verein?.schuetzenhalle
   const vs = verein?.vorsitzender
   return (
@@ -220,7 +227,7 @@ function Footer({ verein, legal }) {
           © {new Date().getFullYear()} {verein?.name || 'Schützenverein St. Bernadus Tinnen e.V.'}
         </p>
         <nav aria-label="Rechtliches">
-          {(legal.length ? legal : [{ id: 'i', titel: 'Impressum', pfad: '/impressum' }, { id: 'd', titel: 'Datenschutz', pfad: '/datenschutz' }]).map((n) => (
+          {(legal.length ? legal : ([{ id: 'i', titel: 'Impressum', pfad: '/impressum' }, { id: 'd', titel: 'Datenschutz', pfad: '/datenschutz' }] satisfies NavItem[])).map((n) => (
             <Link key={n.id} to={n.pfad}>
               {n.titel}
             </Link>
