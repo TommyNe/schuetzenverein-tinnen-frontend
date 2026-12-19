@@ -47,6 +47,9 @@ muss der Webserver unbekannte Pfade auf `index.html` umleiten (z. B. nginx `try_
 | `src/components/Decor.tsx` | Tannen-Silhouetten, Eichenblatt, Parallax-Hook |
 | `src/components/Layout.tsx` | Kopfzeile, Menü (aus `/api/navigation`), Footer |
 | `src/components/UI.tsx` | Seitengerüst (lädt `/api/seiten/{slug}`), Galerie/Lightbox, Lade-/Fehlerzustände |
+| `src/components/DateRow.tsx`, `Downloads.tsx`, `Load.tsx` | Gemeinsam genutzte Terminzeile, Downloads und Abfragezustände |
 | `src/pages/Home.tsx` | Startseite (`/api/startseite`): Countdown, Termine, Aktuelles, Königshaus, Partner |
-| `src/pages/Pages.tsx` | Termine, Flyer, Throne, Kinderkönige, Ehrungen, Funktionäre, Pokal-/Plakettenschießen, Jackenbörse, Links, Suche |
-| `src/pages/Forms.tsx` | Kontakt, Mitgliedsausweis, Beitritt (mit Unterschriftenfeld) und Bankverbindung |
+| `src/pages/Termine.tsx`, `Medien.tsx`, `Koenigshaus.tsx` | Termine, Beiträge/Flyer, Throne/Kinderkönige |
+| `src/pages/Verein.tsx`, `Schiessen.tsx`, `Jackenboerse.tsx` | Ehrungen/Funktionäre/WhatsApp, Pokal-/Plakettenschießen, Jackenbörse |
+| `src/pages/Links.tsx`, `Seiten.tsx` | Partnerlinks, CMS-Seiten, Suche und Fehlerseite |
+| `src/pages/forms/` | Kontakt, Mitgliedsausweis und Mitgliedschaft mit gemeinsamen Formularfeldern, Unterschriftenfeld und Versandlogik |

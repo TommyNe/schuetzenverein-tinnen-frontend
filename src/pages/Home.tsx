@@ -3,11 +3,8 @@ import { Link } from 'react-router-dom'
 import {
   fmtDate,
   fmtDateLong,
-  fmtMonShort,
   fmtTime,
-  fmtWeekday,
   media,
-  parseDate,
   useApi,
   type Beitrag,
   type Kinderkoenig,
@@ -17,6 +14,7 @@ import {
   type Thron,
   type Verein,
 } from '../api'
+import { DateRow } from '../components/DateRow'
 import { Divider, Landscape, Leaf, Swoosh, useParallax } from '../components/Decor'
 import * as Ic from '../components/Icons'
 import { ErrorBox, Gallery, Loader } from '../components/UI'
@@ -174,25 +172,6 @@ function NextEvent({ termin, termine = [] }: { termin: Termin | null; termine?: 
         </Link>
       </div>
     </div>
-  )
-}
-
-export function DateRow({ t, past = false }: { t: Termin; past?: boolean }) {
-  return (
-    <li className={`date-row ${t.hervorgehoben ? 'hl' : ''} ${past ? 'past' : ''}`}>
-      <span className="date-chip">
-        <small>{fmtWeekday(t.datum)}</small>
-        <strong>{parseDate(t.datum).getDate()}</strong>
-        <small>{fmtMonShort(t.datum)}</small>
-      </span>
-      <span className="date-text">
-        <strong>{t.titel}</strong>
-        <span>
-          {[fmtTime(t), t.ort].filter(Boolean).join(' · ') || 'Uhrzeit folgt'}
-        </span>
-        {t.beschreibung && <em>{t.beschreibung}</em>}
-      </span>
-    </li>
   )
 }
 

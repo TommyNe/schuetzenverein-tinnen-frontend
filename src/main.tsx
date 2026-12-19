@@ -6,26 +6,17 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { queryClient } from './api'
 import Layout from './components/Layout'
 import Home from './pages/Home'
-import { Kontakt, Mitgliedsausweis, Mitgliedschaft } from './pages/Forms'
-import {
-  Beitrag,
-  Ehrungen,
-  Flyer,
-  Funktionaere,
-  Jackenboerse,
-  KinderkoenigDetail,
-  Kinderkoenige,
-  Links,
-  NotFound,
-  Plaketten,
-  Pokalschiessen,
-  SeitePage,
-  Suche,
-  Termine,
-  ThronDetail,
-  Throne,
-  WhatsApp,
-} from './pages/Pages'
+import { Kontakt } from './pages/forms/Kontakt'
+import { Mitgliedsausweis } from './pages/forms/Mitgliedsausweis'
+import { Mitgliedschaft } from './pages/forms/Mitgliedschaft'
+import { Jackenboerse } from './pages/Jackenboerse'
+import { KinderkoenigDetail, Kinderkoenige, ThronDetail, Throne } from './pages/Koenigshaus'
+import { Links } from './pages/Links'
+import { Beitrag, Flyer } from './pages/Medien'
+import { Plaketten, Pokalschiessen } from './pages/Schiessen'
+import { NotFound, SeitePage, Suche } from './pages/Seiten'
+import { Termine } from './pages/Termine'
+import { Ehrungen, Funktionaere, WhatsApp } from './pages/Verein'
 import './styles.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
