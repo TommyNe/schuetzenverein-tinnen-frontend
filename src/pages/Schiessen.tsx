@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 import { useApi, type Plaketten as PlakettenT, type Pokalschiessen as PokalschiessenT } from '../api'
 import * as Ic from '../components/Icons'
 import { Load } from '../components/Load'

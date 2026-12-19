@@ -1,29 +1,28 @@
 import type { ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { media, useApi, type Kinderkoenig, type Thron } from '../api'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { apiPaths, media, useApi, type Kinderkoenig, type Thron } from '../api'
 import * as Ic from '../components/Icons'
 import { Load } from '../components/Load'
 import { BackLink, Gallery, Page } from '../components/UI'
 
 /* ---------------- Throne ---------------- */
 
+const throneRoute = getRouteApi('/throne')
+const thronRoute = getRouteApi('/throne/$jahr')
+const kinderkoenigRoute = getRouteApi('/kinderkoenige/$jahr')
+
 export function Throne() {
-  const [params] = useSearchParams()
-  const von = params.get('von')
-  const bis = params.get('bis')
-  const q = new URLSearchParams()
-  if (von) q.set('von', von)
-  if (bis) q.set('bis', bis)
-  const state = useApi<Thron[]>(`/throne${q.toString() ? `?${q}` : ''}`)
+  const { von, bis } = throneRoute.useSearch()
+  const state = useApi<Thron[]>(apiPaths.throne({ von, bis }))
   const title = bis ? `Thron 1924 bis ${bis}` : von ? `Thron ${von} bis heute` : 'Throne'
   return (
     <Page slug="throne" title={title} subtitle="Die Königspaare des Schützenvereins St. Bernadus Tinnen" wide>
       <div className="toolbar">
         <div className="chips">
-          <Link className={von ? 'on' : ''} to="/throne?von=2000">
+          <Link className={von ? 'on' : ''} to="/throne" search={{ von: 2000 }}>
             2000 bis heute
           </Link>
-          <Link className={bis ? 'on' : ''} to="/throne?bis=1999">
+          <Link className={bis ? 'on' : ''} to="/throne" search={{ bis: 1999 }}>
             1924 bis 1999
           </Link>
           <Link to="/kinderkoenige">Kinderkönige</Link>
@@ -39,7 +38,7 @@ export function Throne() {
                   <p>{t.bemerkung || 'Kein Schützenfest'}</p>
                 </div>
               ) : (
-                <Link key={t.id} to={`/throne/${t.jahr}`} className="thron-card">
+                <Link key={t.id} to="/throne/$jahr" params={{ jahr: t.jahr }} className="thron-card">
                   <div className="thron-img">
                     {t.bilder[0] ? <img src={media(t.bilder[0])} alt={`Thron ${t.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
                     <span className="thron-year">{t.jahr}</span>
@@ -59,11 +58,13 @@ export function Throne() {
 }
 
 export function ThronDetail() {
-  const { jahr } = useParams()
-  const state = useApi<Thron>(`/throne/${jahr}`)
+  const { jahr } = thronRoute.useParams()
+  const state = useApi<Thron>(apiPaths.thron(jahr))
   return (
     <Page title={`Thron ${jahr}`} subtitle={state.data?.koenigspaar} eyebrow="Königshaus" intro={false}>
-      <BackLink to={Number(jahr) >= 2000 ? '/throne?von=2000' : '/throne?bis=1999'}>Alle Throne</BackLink>
+      <BackLink to="/throne" search={jahr >= 2000 ? { von: 2000 } : { bis: 1999 }}>
+        Alle Throne
+      </BackLink>
       <Load state={state}>
         {(t) => (
           <article className="article">
@@ -87,7 +88,7 @@ export function ThronDetail() {
                 </ul>
               </>
             )}
-            <YearNav base="/throne" jahr={Number(jahr)} />
+            <YearNav base="/throne" jahr={jahr} />
           </article>
         )}
       </Load>
@@ -95,11 +96,18 @@ export function ThronDetail() {
   )
 }
 
-function YearNav({ base, jahr }: { base: string; jahr: number }) {
+function YearNav({ base, jahr }: { base: '/throne' | '/kinderkoenige'; jahr: number }) {
+  const to = `${base}/$jahr` as const
   return (
     <nav className="year-nav" aria-label="Jahre">
-      <Link to={`${base}/${jahr - 1}`}>‹ {jahr - 1}</Link>
-      {jahr < new Date().getFullYear() && <Link to={`${base}/${jahr + 1}`}>{jahr + 1} ›</Link>}
+      <Link to={to} params={{ jahr: jahr - 1 }}>
+        ‹ {jahr - 1}
+      </Link>
+      {jahr < new Date().getFullYear() && (
+        <Link to={to} params={{ jahr: jahr + 1 }}>
+          {jahr + 1} ›
+        </Link>
+      )}
     </nav>
   )
 }
@@ -120,7 +128,7 @@ export function Kinderkoenige() {
         {(list) => (
           <div className="thron-grid">
             {list.map((k) => (
-              <Link key={k.id} to={`/kinderkoenige/${k.jahr}`} className="thron-card">
+              <Link key={k.id} to="/kinderkoenige/$jahr" params={{ jahr: k.jahr }} className="thron-card">
                 <div className="thron-img">
                   {k.bilder[0] ? <img src={media(k.bilder[0])} alt={`Kinderkönig ${k.jahr}`} loading="lazy" /> : <Ic.IconCrown width={48} height={48} />}
                   <span className="thron-year">{k.jahr}</span>
@@ -139,8 +147,8 @@ export function Kinderkoenige() {
 }
 
 export function KinderkoenigDetail() {
-  const { jahr } = useParams()
-  const state = useApi<Kinderkoenig>(`/kinderkoenige/${jahr}`)
+  const { jahr } = kinderkoenigRoute.useParams()
+  const state = useApi<Kinderkoenig>(apiPaths.kinderkoenig(jahr))
   return (
     <Page title={`Kinderkönig ${jahr}`} subtitle={state.data?.koenigspaar.join(' & ')} eyebrow="Königshaus" intro={false}>
       <BackLink to="/kinderkoenige">Alle Kinderkönige</BackLink>

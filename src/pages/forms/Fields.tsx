@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 
 interface FieldBase {
   label: ReactNode
@@ -63,7 +63,7 @@ export const Honeypot = () => (
 export const Datenschutz = () => (
   <Check name="datenschutz_akzeptiert" required>
     Ich habe die{' '}
-    <Link to="/datenschutz" target="_blank">
+    <Link to="/$slug" params={{ slug: 'datenschutz' }} target="_blank">
       Datenschutzerklärung
     </Link>{' '}
     gelesen und bin mit der Verarbeitung meiner Angaben einverstanden. *

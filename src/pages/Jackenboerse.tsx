@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 import { useApi, type Jackenangebot } from '../api'
 import { Load } from '../components/Load'
 import { Page } from '../components/UI'

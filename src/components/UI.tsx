@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ElementType, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { forwardRef, useCallback, useEffect, useState, type AnchorHTMLAttributes, type ElementType, type ReactNode } from 'react'
+import { createLink } from '@tanstack/react-router'
 import { ApiError, media, useApi, type Seite } from '../api'
 import { Divider, Landscape, Leaf, useParallax } from './Decor'
 import { IconArrowLeft, IconClose } from './Icons'
@@ -88,13 +88,16 @@ export function Page({ slug, title, subtitle, eyebrow, children, intro = true, w
   )
 }
 
-export function BackLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link className="back-link" to={to}>
-      <IconArrowLeft width={18} height={18} /> {children}
-    </Link>
-  )
-}
+/** Zurück-Link mit Pfeil; typisiert wie ein Router-Link (`to`, `params`, `search`). */
+export const BackLink = createLink(
+  forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement>>(function BackLinkAnchor({ children, ...props }, ref) {
+    return (
+      <a ref={ref} className="back-link" {...props}>
+        <IconArrowLeft width={18} height={18} /> {children}
+      </a>
+    )
+  }),
+)
 
 interface SectionTitleProps {
   children: ReactNode

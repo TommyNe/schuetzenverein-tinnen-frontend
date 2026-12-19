@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, linkOptions, type LinkOptions } from '@tanstack/react-router'
 import {
   fmtDate,
   fmtDateLong,
@@ -199,7 +199,7 @@ function News({ items = [] }: { items?: Beitrag[] }) {
 
 function NewsCard({ b, featured = false }: { b: Beitrag; featured?: boolean }) {
   return (
-    <Link to={`/aktuelles/${b.id}`} className={`news-card ${featured ? 'featured' : ''}`}>
+    <Link to="/aktuelles/$id" params={{ id: b.id }} className={`news-card ${featured ? 'featured' : ''}`}>
       {b.bilder[0] && (
         <div className="news-img">
           <img src={media(b.bilder[0])} alt="" loading="lazy" />
@@ -254,7 +254,7 @@ function Royals({ thron, kinder }: { thron: Thron | null; kinder: Kinderkoenig |
                     </ul>
                   </>
                 )}
-                <Link className="text-link" to="/throne?von=2000">
+                <Link className="text-link" to="/throne" search={{ von: 2000 }}>
                   Chronik der Königspaare <Ic.IconArrowRight width={16} height={16} />
                 </Link>
               </div>
@@ -283,13 +283,13 @@ function Royals({ thron, kinder }: { thron: Thron | null; kinder: Kinderkoenig |
 
 /* ---------- Entdecken ---------- */
 
-const EXPLORE: { to: string; icon: ComponentType<Ic.IconProps>; title: string; text: string }[] = [
-  { to: '/termine', icon: Ic.IconCalendar, title: 'Termine & Feste', text: 'Schützenfest, Winterfest, Osterfeuer – alle Termine des Jahres, auch fürs Handy.' },
-  { to: '/flyer', icon: Ic.IconNews, title: 'Flyer', text: 'Jahresflyer und Schützenfest-Programme zum Anschauen.' },
-  { to: '/throne?von=2000', icon: Ic.IconCrown, title: 'Königshaus', text: 'Unsere Majestäten und die Chronik der Königspaare seit 1924.' },
-  { to: '/plakettenschiessen', icon: Ic.IconTarget, title: 'Schießsport', text: 'Plakettenschießen, Pokalschießen und Ergebnisse.' },
-  { to: '/ehrungen', icon: Ic.IconCamera, title: 'Bilder & Ehrungen', text: 'Momente für die Ewigkeit – Ehrungen und Presseberichte.' },
-  { to: '/mitgliedschaft', icon: Ic.IconPeople, title: 'Mitglied werden', text: 'Beitrittserklärung online ausfüllen oder Bankverbindung ändern.' },
+const EXPLORE: { link: LinkOptions; icon: ComponentType<Ic.IconProps>; title: string; text: string }[] = [
+  { link: linkOptions({ to: '/termine' }), icon: Ic.IconCalendar, title: 'Termine & Feste', text: 'Schützenfest, Winterfest, Osterfeuer – alle Termine des Jahres, auch fürs Handy.' },
+  { link: linkOptions({ to: '/flyer' }), icon: Ic.IconNews, title: 'Flyer', text: 'Jahresflyer und Schützenfest-Programme zum Anschauen.' },
+  { link: linkOptions({ to: '/throne', search: { von: 2000 } }), icon: Ic.IconCrown, title: 'Königshaus', text: 'Unsere Majestäten und die Chronik der Königspaare seit 1924.' },
+  { link: linkOptions({ to: '/plakettenschiessen' }), icon: Ic.IconTarget, title: 'Schießsport', text: 'Plakettenschießen, Pokalschießen und Ergebnisse.' },
+  { link: linkOptions({ to: '/ehrungen' }), icon: Ic.IconCamera, title: 'Bilder & Ehrungen', text: 'Momente für die Ewigkeit – Ehrungen und Presseberichte.' },
+  { link: linkOptions({ to: '/mitgliedschaft' }), icon: Ic.IconPeople, title: 'Mitglied werden', text: 'Beitrittserklärung online ausfüllen oder Bankverbindung ändern.' },
 ]
 
 function Explore() {
@@ -299,9 +299,9 @@ function Explore() {
         <p className="eyebrow">Entdecken</p>
         <h2 className="h-light">Alles rund um unseren Verein</h2>
         <ul className="features">
-          {EXPLORE.map(({ to, icon: Icon, title, text }) => (
-            <li key={to}>
-              <Link to={to}>
+          {EXPLORE.map(({ link, icon: Icon, title, text }) => (
+            <li key={title}>
+              <Link {...link}>
                 <span className="badge">
                   <Icon />
                 </span>

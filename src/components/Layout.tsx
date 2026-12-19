@@ -1,6 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, type Location } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
+import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { media, useApi, type Menuepunkt, type Verein } from '../api'
+import { CmsLink } from './CmsLink'
 import { Leaf } from './Decor'
 import * as Ic from './Icons'
 
@@ -40,13 +42,13 @@ interface NavItem {
   titel: string
 }
 
-function isActive(loc: Location, pfad: string) {
+function isActive(loc: { pathname: string; searchStr: string }, pfad: string) {
   const [p, q] = pfad.split('?')
   if (p === '/') return loc.pathname === '/'
   if (!loc.pathname.startsWith(p)) return false
   if (!q) return true
   // Throne: "von=2000" vs. "bis=1999" unterscheiden
-  return loc.search.includes(q) || (!loc.search && q.startsWith('von') && loc.pathname === p)
+  return loc.searchStr.includes(q) || (!loc.searchStr && q.startsWith('von') && loc.pathname === p)
 }
 
 export default function Layout() {
@@ -56,10 +58,10 @@ export default function Layout() {
   const [scrolled, setScrolled] = useState(false)
   const loc = useLocation()
 
+  // Menü bei jedem Seitenwechsel schließen (Scrollposition regelt der Router)
   useEffect(() => {
     setOpen(false)
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [loc.pathname, loc.search])
+  }, [loc.pathname, loc.searchStr])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -95,9 +97,9 @@ export default function Layout() {
         </Link>
         <nav className="quicknav" aria-label="Schnellzugriff">
           {quick.map((n) => (
-            <Link key={n.id} to={n.pfad} className={isActive(loc, n.pfad) ? 'active' : ''}>
+            <CmsLink key={n.id} href={n.pfad} className={isActive(loc, n.pfad) ? 'active' : ''}>
               {n.titel}
-            </Link>
+            </CmsLink>
           ))}
         </nav>
         <button className="menu-btn" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="menu">
@@ -119,12 +121,12 @@ export default function Layout() {
             const Icon = iconFor(n.pfad)
             return (
               <li key={n.id} style={{ '--i': i }}>
-                <NavLink to={n.pfad} className={isActive(loc, n.pfad) ? 'active' : ''} tabIndex={open ? 0 : -1}>
+                <CmsLink href={n.pfad} className={isActive(loc, n.pfad) ? 'active' : ''} tabIndex={open ? 0 : -1}>
                   <span className="badge">
                     <Icon width={20} height={20} />
                   </span>
                   <span>{n.titel}</span>
-                </NavLink>
+                </CmsLink>
               </li>
             )
           })}
@@ -137,6 +139,7 @@ export default function Layout() {
       </div>
 
       <Footer verein={verein} legal={legal} />
+      {import.meta.env.DEV && <TanStackRouterDevtools position="bottom-right" />}
     </>
   )
 }
@@ -151,7 +154,7 @@ function MenuSearch({ onDone }: { onDone: () => void }) {
       onSubmit={(e) => {
         e.preventDefault()
         if (q.trim().length < 2) return
-        navigate(`/suche?q=${encodeURIComponent(q.trim())}`)
+        void navigate({ to: '/suche', search: { q: q.trim() } })
         onDone()
       }}
     >
@@ -228,9 +231,9 @@ function Footer({ verein, legal }: { verein: Verein | null; legal: NavItem[] }) 
         </p>
         <nav aria-label="Rechtliches">
           {(legal.length ? legal : ([{ id: 'i', titel: 'Impressum', pfad: '/impressum' }, { id: 'd', titel: 'Datenschutz', pfad: '/datenschutz' }] satisfies NavItem[])).map((n) => (
-            <Link key={n.id} to={n.pfad}>
+            <CmsLink key={n.id} href={n.pfad}>
               {n.titel}
-            </Link>
+            </CmsLink>
           ))}
         </nav>
       </div>

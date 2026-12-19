@@ -1,6 +1,6 @@
 # schuetzenverein-tinnen-frontend
 
-Neue Website des Schützenvereins St. Bernadus Tinnen e.V. – React + TypeScript + Vite + TanStack Query, im Design der Coming-Soon-Seite
+Neue Website des Schützenvereins St. Bernadus Tinnen e.V. – React + TypeScript + Vite + TanStack Query + TanStack Router, im Design der Coming-Soon-Seite
 (Playfair Display / Kaushan Script / Montserrat / Lora, Grün-Creme-Gold, Parallax-Tannen und Eichenblätter).
 
 Alle Inhalte kommen aus der Backend-API (`/api`, Doku unter `http://localhost:8000/docs`).
@@ -41,12 +41,15 @@ muss der Webserver unbekannte Pfade auf `index.html` umleiten (z. B. nginx `try_
 
 | Datei | Inhalt |
 | --- | --- |
+| `src/router.tsx` | Routenbaum (TanStack Router): typisierte Pfad- und Suchparameter, Loader laden API-Daten beim Überfahren von Links in den Query-Cache vor |
 | `src/api/index.ts` | Gemeinsamer Exportpunkt für API-Typen und Hilfsfunktionen |
 | `src/api/client.ts` | API-Client, Fehlerbehandlung und Medien-/Kalender-URLs |
 | `src/api/query.ts` | TanStack-`queryClient`, `useApi<T>` (useQuery) und typisiertes `useApiPost` (useMutation) |
+| `src/api/paths.ts` | API-Pfade mit Parametern, gemeinsam genutzt von Route-Loadern und Seiten |
 | `src/api/date.ts` | Datums- und Zeitformatierung |
 | `src/api/schema.d.ts` | Aus OpenAPI generierte Typen (nicht von Hand ändern) |
 | `src/api/types.ts` | Kurznamen der API-Modelle, Formular-Endpunkte, Suchergebnis |
+| `src/components/CmsLink.tsx` | Link für Pfade aus dem CMS (Menü, Beitragslinks), die erst zur Laufzeit bekannt sind |
 | `src/components/Decor.tsx` | Tannen-Silhouetten, Eichenblatt, Parallax-Hook |
 | `src/components/Layout.tsx` | Kopfzeile, Menü (aus `/api/navigation`), Footer |
 | `src/components/UI.tsx` | Seitengerüst (lädt `/api/seiten/{slug}`), Galerie/Lightbox, Lade-/Fehlerzustände |

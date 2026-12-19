@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { fmtDateLong, media, useApi, type Beitrag as BeitragT, type Flyer as FlyerT } from '../api'
+import { getRouteApi } from '@tanstack/react-router'
+import { apiPaths, fmtDateLong, media, useApi, type Beitrag as BeitragT, type Flyer as FlyerT } from '../api'
+import { CmsLink } from '../components/CmsLink'
 import * as Ic from '../components/Icons'
 import { Load } from '../components/Load'
 import { BackLink, Gallery, Lightbox, Page, Prose } from '../components/UI'
 
 /* ---------------- Aktuelles ---------------- */
 
+const beitragRoute = getRouteApi('/aktuelles/$id')
+
 export function Beitrag() {
-  const { id } = useParams()
-  const state = useApi<BeitragT>(`/aktuelles/${id}`)
+  const { id } = beitragRoute.useParams()
+  const state = useApi<BeitragT>(apiPaths.beitrag(id))
   return (
     <Page title={state.data?.titel || 'Aktuelles'} subtitle={state.data ? fmtDateLong(state.data.datum) : undefined} eyebrow="Aktuelles" intro={false}>
       <BackLink to="/">Zur Startseite</BackLink>
@@ -19,9 +22,9 @@ export function Beitrag() {
             {b.bilder.length > 0 && <Gallery images={b.bilder} alt={b.titel} />}
             <Prose html={b.inhalt} />
             {b.link && (
-              <Link className="btn btn-green" to={b.link}>
+              <CmsLink className="btn btn-green" href={b.link}>
                 Mehr dazu <Ic.IconArrowRight width={18} height={18} />
-              </Link>
+              </CmsLink>
             )}
           </article>
         )}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { fmtMonth, icsUrl, todayIso, useApi, type Download, type Termin } from '../api'
+import { getRouteApi } from '@tanstack/react-router'
+import { apiPaths, fmtMonth, icsUrl, todayIso, useApi, type Download, type Termin } from '../api'
 import { Downloads } from '../components/Downloads'
 import * as Ic from '../components/Icons'
 import { Load } from '../components/Load'
@@ -9,12 +9,14 @@ import { DateRow } from '../components/DateRow'
 
 /* ---------------- Termine ---------------- */
 
+const route = getRouteApi('/termine')
+
 export function Termine() {
   const heute = todayIso()
-  const [params, setParams] = useSearchParams()
-  const jahr = params.get('jahr') || ''
-  const state = useApi<Termin[]>(jahr ? `/termine?jahr=${jahr}` : '/termine')
-  const { data: downloads } = useApi<Download[]>('/downloads?kategorie=termine')
+  const { jahr } = route.useSearch()
+  const navigate = route.useNavigate()
+  const state = useApi<Termin[]>(apiPaths.termine(jahr))
+  const { data: downloads } = useApi<Download[]>(apiPaths.downloads('termine'))
 
   const years = useMemo(() => {
     const y = new Date().getFullYear()
@@ -25,11 +27,11 @@ export function Termine() {
     <Page slug="termine" wide>
       <div className="toolbar">
         <div className="chips" role="group" aria-label="Jahr wählen">
-          <button className={!jahr ? 'on' : ''} onClick={() => setParams({})}>
+          <button className={!jahr ? 'on' : ''} onClick={() => navigate({ search: {}, resetScroll: false })}>
             Kommende
           </button>
           {years.map((y) => (
-            <button key={y} className={jahr === String(y) ? 'on' : ''} onClick={() => setParams({ jahr: String(y) })}>
+            <button key={y} className={jahr === y ? 'on' : ''} onClick={() => navigate({ search: { jahr: y }, resetScroll: false })}>
               {y}
             </button>
           ))}
